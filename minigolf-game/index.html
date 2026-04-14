@@ -31,7 +31,7 @@
   </head>
   <body>
 
-    <div id="ui-container">
+    <div id="ui-container" style="display: none;">
       <div class="stat">
         <div class="label">Gracz</div>
         <div id="current-player" class="value">1</div>
@@ -45,10 +45,38 @@
         <div id="turn-status" class="value">Celuj!</div>
       </div>
     </div>
-    <canvas id="scene"></canvas>
+    <canvas id="scene" style="display: none;"></canvas>
 
     <div id="start_panel">
-      <h1 id="main_title">GOLFISZEWSKI</h1>
+      <div class="glass-card">
+        <h1 id="main_title">GOLFISZEWSKI</h1>
+        <p class="subtitle">Ultimate Minigolf Experience</p>
+        
+        <div id="mode-selection">
+          <button id="btn-solo" class="glass-btn">Gra Solo</button>
+          <button id="btn-duo" class="glass-btn variant-duo">Gra Duo</button>
+        </div>
+
+        <div id="duo-lobby" style="display: none;">
+          <h2 class="lobby-title">Tryb Wieloosobowy</h2>
+          <div class="lobby-actions">
+            <button id="btn-create-room" class="glass-btn accent">Utwórz Grę</button>
+            <div class="divider">albo</div>
+            <div class="join-area">
+              <input type="text" id="join-code" placeholder="Kod pokoju" maxlength="6" />
+              <button id="btn-join-room" class="glass-btn">Dołącz</button>
+            </div>
+          </div>
+          <button id="btn-back-mode" class="text-btn">Wróc</button>
+        </div>
+        
+        <div id="room-waiting" style="display: none;">
+          <h2 class="lobby-title">Oczekiwanie na gracza...</h2>
+          <p class="room-code-label">Twój kod pokoju:</p>
+          <div id="display-room-code" class="room-code">----</div>
+        </div>
+
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
@@ -60,7 +88,124 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
       }
-      </style>
+      .glass-card {
+        background: rgba(255, 255, 255, 0.25);
+        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        padding: 50px;
+        text-align: center;
+        width: 400px;
+        max-width: 90vw;
+        transition: all 0.3s ease;
+      }
+      #main_title {
+        font-size: 3rem;
+        font-weight: 900;
+        color: #1b4332;
+        margin: 0;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        letter-spacing: 2px;
+      }
+      .subtitle {
+        color: #2b9348;
+        font-size: 1.1rem;
+        margin-top: 5px;
+        margin-bottom: 40px;
+        font-weight: 600;
+      }
+      .glass-btn {
+        background: rgba(255, 255, 255, 0.6);
+        border: 2px solid transparent;
+        padding: 15px 30px;
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #1b4332;
+        border-radius: 50px;
+        cursor: pointer;
+        width: 100%;
+        margin-bottom: 15px;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      }
+      .glass-btn:hover {
+        background: rgba(255, 255, 255, 0.9);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+      }
+      .glass-btn.variant-duo {
+        background: linear-gradient(45deg, #1b4332, #2b9348);
+        color: white;
+      }
+      .glass-btn.variant-duo:hover {
+        background: linear-gradient(45deg, #2b9348, #55a630);
+      }
+      .glass-btn.accent {
+        background: linear-gradient(45deg, #d90429, #ef233c);
+        color: white;
+      }
+      .lobby-title {
+        color: #1b4332;
+        margin-bottom: 25px;
+        font-size: 1.5rem;
+      }
+      .divider {
+        margin: 15px 0;
+        color: #666;
+        font-size: 0.9rem;
+        font-weight: bold;
+      }
+      .join-area {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      #join-code {
+        padding: 10px 15px;
+        border-radius: 20px;
+        border: 2px solid rgba(255,255,255,0.8);
+        background: rgba(255,255,255,0.5);
+        font-size: 1.2rem;
+        font-weight: bold;
+        text-align: center;
+        width: 60%;
+        outline: none;
+        color: #1b4332;
+      }
+      #join-code:focus {
+        border-color: #2b9348;
+        background: rgba(255,255,255,0.9);
+      }
+      .text-btn {
+        background: none;
+        border: none;
+        color: #666;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .text-btn:hover {
+        color: #1b4332;
+        text-decoration: underline;
+      }
+      .room-code-label {
+        font-weight: 600;
+        color: #1b4332;
+      }
+      .room-code {
+        background: rgba(255,255,255,0.8);
+        font-size: 2.5rem;
+        font-weight: 900;
+        color: #d90429;
+        padding: 10px 20px;
+        border-radius: 15px;
+        letter-spacing: 5px;
+        margin: 10px 0;
+      }
+    </style>
   </body>
 </html>
