@@ -3,50 +3,62 @@ const COLORS = {
     waterDeep: '#76C1E8',
     grassLight: '#55a630',
     grassDark: '#2b9348',
+    landBorder: '#1b4332',
     bridge: '#8b5e34',
-    bridgeLine: '#5d4037',
-    obstacle: '#6d4c41',
+    obstacle: '#795548',
+    obstacleBorder: '#3e2723',
+    spinner: '#d90429', // Czerwony kolor przeszkód obrotowych
     ballP1: '#ffffff',
     ballP2: '#ffeb3b',
     hole: '#1a1a1a',
 };
 
 interface Point { x: number; y: number; }
-interface WaterParticle { x: number; y: number; size: number; speed: number; }
 
 class GolfGame {
     private canvas: HTMLCanvasElement;
     private ctx: CanvasRenderingContext2D;
-    private tileSize: number = 45;
+    private tileSize: number = 35; // Mniejszy kafel, by zmieścić większą mapę
     private offsetX: number = 0;
     private offsetY: number = 0;
 
-    // Stan Gry
     private currentPlayer: number = 1;
-    private strokes: [number, number] = [0, 0]; // [Gracz 1, Gracz 2]
+    private strokes: [number, number] = [0, 0];
     private ball: Point = { x: 0, y: 0 };
     private vel: Point = { x: 0, y: 0 };
     private radius: number = 7;
     private friction: number = 0.98;
 
-    // Animacja wody
-    private waterParticles: WaterParticle[] = [];
-
-    // Interakcja
     private isDragging: boolean = false;
     private mouse: Point = { x: 0, y: 0 };
     private dragStart: Point = { x: 0, y: 0 };
 
-    // 0: Woda, 1: Trawa, 2: Przeszkoda, 3: Dołek, 4: Start, 5: Most
+
+    // Logika przeszkód obrotowych
+    private spinnerAngle: number = 0;
+
+    // 0:Woda, 1:Trawa, 2:Góra, 3:Dołek, 4:Start, 5:Most, 6:Wiatrak
     private map: number[][] = [
-        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-        [0,4,1,1,0,0,0,0,0,0,0,0,0,0,0,0],
-        [0,1,1,1,5,5,1,1,1,0,0,0,0,0,0,0],
-        [0,1,1,1,0,0,1,2,1,0,0,0,0,0,0,0],
-        [0,0,0,0,0,0,1,1,1,5,5,1,1,1,0,0],
-        [0,0,0,0,0,0,0,0,0,0,0,1,2,1,0,0],
-        [0,0,0,0,0,0,0,0,0,0,0,1,1,3,0,0],
-        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 6, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 2, 1, 5, 5, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 1, 1, 1, 5, 5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 1, 1, 0, 0, 1, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 5, 5, 1, 1, 1, 0, 0, 0, 0, 1, 2, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 1, 1, 5, 5, 1, 1, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 5, 5, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 6, 2, 6, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 2, 2, 2, 1, 0, 0, 0, 0, 1, 2, 2, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        [0, 1, 2, 2, 1, 6, 1, 2, 1, 5, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 6, 1, 2, 2, 2, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 6, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     ];
 
     constructor() {
@@ -58,25 +70,12 @@ class GolfGame {
     private init() {
         window.addEventListener('resize', () => this.resize());
         this.resize();
-        this.createWaterParticles();
-
         this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
         this.canvas.addEventListener('mousemove', (e) => this.handleMouseMove(e));
         window.addEventListener('mouseup', () => this.handleMouseUp());
-
+        
         this.resetBall();
         this.animate();
-    }
-
-    private createWaterParticles() {
-        for (let i = 0; i < 50; i++) {
-            this.waterParticles.push({
-                x: Math.random() * window.innerWidth,
-                y: Math.random() * window.innerHeight,
-                size: Math.random() * 3 + 1,
-                speed: Math.random() * 0.5 + 0.1
-            });
-        }
     }
 
     private resize() {
@@ -86,19 +85,13 @@ class GolfGame {
         this.offsetY = (this.canvas.height - this.map.length * this.tileSize) / 2;
     }
 
-    private updateUI() {
-        document.getElementById('current-player')!.innerText = this.currentPlayer.toString();
-        document.getElementById('stroke-count')!.innerText = this.strokes[this.currentPlayer - 1].toString();
-        document.getElementById('current-player')!.style.color = this.currentPlayer === 1 ? '#2b9348' : '#d97706';
-    }
-
     private resetBall() {
         this.map.forEach((row, y) => {
             row.forEach((tile, x) => {
                 if (tile === 4) {
-                    this.ball = { 
-                        x: this.offsetX + x * this.tileSize + this.tileSize / 2, 
-                        y: this.offsetY + y * this.tileSize + this.tileSize / 2 
+                    this.ball = {
+                        x: this.offsetX + x * this.tileSize + this.tileSize / 2,
+                        y: this.offsetY + y * this.tileSize + this.tileSize / 2
                     };
                     this.vel = { x: 0, y: 0 };
                 }
@@ -114,22 +107,29 @@ class GolfGame {
         }
     }
 
-    private handleMouseMove(e: MouseEvent) {
-        this.mouse = { x: e.clientX, y: e.clientY };
-    }
+    private handleMouseMove(e: MouseEvent) { this.mouse = { x: e.clientX, y: e.clientY }; }
 
     private handleMouseUp() {
         if (this.isDragging) {
-            const dx = this.dragStart.x - this.mouse.x;
-            const dy = this.dragStart.y - this.mouse.y;
-            
-            this.vel.x = dx * 0.12;
-            this.vel.y = dy * 0.12;
-            
+            let vx = (this.dragStart.x - this.mouse.x) * 0.08;
+            let vy = (this.dragStart.y - this.mouse.y) * 0.08;
+            const speed = Math.hypot(vx, vy);
+            const maxSpeed = 10;
+            if (speed > maxSpeed) {
+                vx = (vx / speed) * maxSpeed;
+                vy = (vy / speed) * maxSpeed;
+            }
+            this.vel.x = vx;
+            this.vel.y = vy;
             this.strokes[this.currentPlayer - 1]++;
             this.updateUI();
         }
         this.isDragging = false;
+    }
+
+    private updateUI() {
+        document.getElementById('current-player')!.innerText = this.currentPlayer.toString();
+        document.getElementById('stroke-count')!.innerText = this.strokes[this.currentPlayer - 1].toString();
     }
 
     private update() {
@@ -138,6 +138,8 @@ class GolfGame {
         this.vel.x *= this.friction;
         this.vel.y *= this.friction;
 
+        this.spinnerAngle += 0.05;
+
         const tx = Math.floor((this.ball.x - this.offsetX) / this.tileSize);
         const ty = Math.floor((this.ball.y - this.offsetY) / this.tileSize);
         const tile = this.map[ty]?.[tx];
@@ -145,85 +147,138 @@ class GolfGame {
         // Kolizja z wodą
         if (tile === 0 || tile === undefined) {
             this.resetBall();
-            this.switchTurn();
-        } 
-        // Odbicie od przeszkód
+            this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+            this.updateUI();
+        }
+        // Kolizja z górą (statyczna)
         else if (tile === 2) {
-            this.vel.x *= -1;
-            this.vel.y *= -1;
-            this.ball.x += this.vel.x; // Wypchnięcie
-            this.ball.y += this.vel.y;
-        } 
-        // Dołek
-        else if (tile === 3) {
-            const hx = this.offsetX + tx * this.tileSize + this.tileSize/2;
-            const hy = this.offsetY + ty * this.tileSize + this.tileSize/2;
-            if (Math.hypot(this.ball.x - hx, this.ball.y - hy) < 10 && Math.hypot(this.vel.x, this.vel.y) < 1.5) {
-                alert(`Gracz ${this.currentPlayer} wygrywa w ${this.strokes[this.currentPlayer-1]} ruchach!`);
+            this.vel.x *= -1.2; this.vel.y *= -1.2;
+            this.ball.x += this.vel.x; this.ball.y += this.vel.y;
+        }
+        // Kolizja z wiatrakiem (typ 6)
+        if (tile === 6) {
+            const cx = this.offsetX + tx * this.tileSize + this.tileSize / 2;
+            const cy = this.offsetY + ty * this.tileSize + this.tileSize / 2;
+
+            // Obliczamy ramię wiatraka
+            const armLen = this.tileSize * 0.8;
+            const x2 = cx + Math.cos(this.spinnerAngle) * armLen;
+            const y2 = cy + Math.sin(this.spinnerAngle) * armLen;
+
+            // Prosta detekcja odległości od środka wiatraka
+            const distToCenter = Math.hypot(this.ball.x - cx, this.ball.y - cy);
+            if (distToCenter < 25) {
+                // Wybicie!
+                this.vel.x = Math.cos(this.spinnerAngle) * 6;
+                this.vel.y = Math.sin(this.spinnerAngle) * 6;
+            }
+        }
+
+        if (tile === 3) { // Dołek
+            const hx = this.offsetX + tx * this.tileSize + this.tileSize / 2;
+            const hy = this.offsetY + ty * this.tileSize + this.tileSize / 2;
+            if (Math.hypot(this.ball.x - hx, this.ball.y - hy) < 10) {
+                alert(`Gracz ${this.currentPlayer} wygrywa!`);
                 location.reload();
             }
         }
 
-        // Jeśli piłka się zatrzyma po uderzeniu
-        if (Math.hypot(this.vel.x, this.vel.y) < 0.05 && Math.hypot(this.vel.x, this.vel.y) > 0) {
+        if (Math.hypot(this.vel.x, this.vel.y) < 0.1 && (Math.abs(this.vel.x) > 0 || Math.abs(this.vel.y) > 0)) {
             this.vel = { x: 0, y: 0 };
-            this.switchTurn();
+            this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+            this.updateUI();
         }
 
-        // Animacja wody
-        this.waterParticles.forEach(p => {
-            p.x += p.speed;
-            if (p.x > this.canvas.width) p.x = -10;
-        });
-    }
 
-    private switchTurn() {
-        this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
-        this.updateUI();
     }
 
     private draw() {
-        // Tło wody
-        const grad = this.ctx.createRadialGradient(this.canvas.width/2, this.canvas.height/2, 0, this.canvas.width/2, this.canvas.height/2, this.canvas.width);
-        grad.addColorStop(0, COLORS.water);
-        grad.addColorStop(1, COLORS.waterDeep);
-        this.ctx.fillStyle = grad;
+        this.ctx.fillStyle = COLORS.water;
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-        // Cząsteczki wody
-        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-        this.waterParticles.forEach(p => {
-            this.ctx.beginPath();
-            this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            this.ctx.fill();
-        });
 
-        // Rysowanie mapy
+
         this.map.forEach((row, y) => {
             row.forEach((tile, x) => {
                 if (tile === 0) return;
                 const px = this.offsetX + x * this.tileSize;
                 const py = this.offsetY + y * this.tileSize;
 
-                if (tile === 1 || tile === 4 || tile === 3) { // Trawa
-                    this.ctx.fillStyle = (x + y) % 2 === 0 ? COLORS.grassLight : COLORS.grassDark;
-                    this.ctx.fillRect(px, py, this.tileSize, this.tileSize);
-                } else if (tile === 5) { // Most
-                    this.ctx.fillStyle = COLORS.bridge;
-                    this.ctx.fillRect(px, py + 5, this.tileSize, this.tileSize - 10);
-                    this.ctx.strokeStyle = COLORS.bridgeLine;
-                    for(let i=0; i<this.tileSize; i+=10) {
-                        this.ctx.strokeRect(px + i, py + 5, 1, this.tileSize - 10);
+                // 1. Szachownica 2x2
+                if (tile !== 5) {
+                    const sub = this.tileSize / 2;
+                    for (let i = 0; i < 2; i++) {
+                        for (let j = 0; j < 2; j++) {
+                            this.ctx.fillStyle = ((x * 2 + i) + (y * 2 + j)) % 2 === 0 ? COLORS.grassLight : COLORS.grassDark;
+                            this.ctx.fillRect(px + i * sub, py + j * sub, sub, sub);
+                        }
                     }
-                } else if (tile === 2) { // Przeszkoda
-                    this.ctx.fillStyle = COLORS.obstacle;
-                    this.ctx.fillRect(px + 4, py + 4, this.tileSize - 8, this.tileSize - 8);
+                } else if (tile === 5) {
+                    // Cienie / Woda pod mostem była narysowana wcześniej
+                    // Rysowanie desek mostu (podłużne deski w stosunku do mostu)
+                    this.ctx.fillStyle = '#a68a64';
+                    this.ctx.fillRect(px, py + 8, this.tileSize, this.tileSize - 16);
+                    
+                    this.ctx.strokeStyle = '#5c4033';
+                    this.ctx.lineWidth = 1;
+                    for (let i = 3; i < this.tileSize; i += 6) {
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(px + i, py + 8);
+                        this.ctx.lineTo(px + i, py + this.tileSize - 8);
+                        this.ctx.stroke();
+                    }
+                    
+                    // Drewniane poręcze
+                    this.ctx.fillStyle = '#4a3018';
+                    this.ctx.fillRect(px, py + 2, this.tileSize, 6);
+                    this.ctx.fillRect(px, py + this.tileSize - 8, this.tileSize, 6);
+                    
+                    // Wsporniki ("słupki")
+                    this.ctx.fillStyle = '#2b1a0d';
+                    const sSize = 4;
+                    this.ctx.fillRect(px, py + 1, sSize, sSize * 2);
+                    this.ctx.fillRect(px + this.tileSize - sSize, py + 1, sSize, sSize * 2);
+                    this.ctx.fillRect(px, py + this.tileSize - 8, sSize, sSize * 2);
+                    this.ctx.fillRect(px + this.tileSize - sSize, py + this.tileSize - 8, sSize, sSize * 2);
                 }
 
-                if (tile === 3) { // Dołek
+                // 2. Bordery wyspy
+                this.ctx.strokeStyle = COLORS.landBorder;
+                this.ctx.lineWidth = 3;
+                if (this.map[y - 1]?.[x] === 0) { this.ctx.beginPath(); this.ctx.moveTo(px, py); this.ctx.lineTo(px + this.tileSize, py); this.ctx.stroke(); }
+                if (this.map[y + 1]?.[x] === 0) { this.ctx.beginPath(); this.ctx.moveTo(px, py + this.tileSize); this.ctx.lineTo(px + this.tileSize, py + this.tileSize); this.ctx.stroke(); }
+                if (this.map[y]?.[x - 1] === 0) { this.ctx.beginPath(); this.ctx.moveTo(px, py); this.ctx.lineTo(px, py + this.tileSize); this.ctx.stroke(); }
+                if (this.map[y]?.[x + 1] === 0) { this.ctx.beginPath(); this.ctx.moveTo(px + this.tileSize, py); this.ctx.lineTo(px + this.tileSize, py + this.tileSize); this.ctx.stroke(); }
+
+                // 3. Przeszkody (2:Góry, 6:Wiatraki)
+                if (tile === 2) {
+                    this.ctx.fillStyle = COLORS.obstacle;
+                    this.ctx.strokeStyle = COLORS.obstacleBorder;
+                    this.ctx.lineWidth = 3;
+                    this.ctx.fillRect(px + 6, py + 6, this.tileSize - 12, this.tileSize - 12);
+                    this.ctx.strokeRect(px + 6, py + 6, this.tileSize - 12, this.tileSize - 12);
+                }
+
+                if (tile === 6) {
+                    const cx = px + this.tileSize / 2;
+                    const cy = py + this.tileSize / 2;
+                    this.ctx.save();
+                    this.ctx.translate(cx, cy);
+                    this.ctx.rotate(this.spinnerAngle);
+                    this.ctx.fillStyle = COLORS.spinner;
+                    this.ctx.fillRect(-2, -this.tileSize / 2, 4, this.tileSize); // Łopata 1
+                    this.ctx.rotate(Math.PI / 2);
+                    this.ctx.fillRect(-2, -this.tileSize / 2, 4, this.tileSize); // Łopata 2
+                    this.ctx.restore();
+                    // Środek wiatraka
+                    this.ctx.fillStyle = COLORS.obstacleBorder;
+                    this.ctx.beginPath(); this.ctx.arc(cx, cy, 5, 0, Math.PI * 2); this.ctx.fill();
+                }
+
+                if (tile === 3) {
                     this.ctx.fillStyle = COLORS.hole;
                     this.ctx.beginPath();
-                    this.ctx.arc(px + this.tileSize/2, py + this.tileSize/2, 12, 0, Math.PI*2);
+                    this.ctx.arc(px + this.tileSize / 2, py + this.tileSize / 2, 12, 0, Math.PI * 2);
                     this.ctx.fill();
                 }
             });
@@ -231,23 +286,32 @@ class GolfGame {
 
         // Celownik
         if (this.isDragging) {
-            this.ctx.beginPath();
             this.ctx.setLineDash([5, 5]);
+            this.ctx.strokeStyle = "white";
+            this.ctx.beginPath();
             this.ctx.moveTo(this.ball.x, this.ball.y);
             this.ctx.lineTo(this.ball.x + (this.dragStart.x - this.mouse.x), this.ball.y + (this.dragStart.y - this.mouse.y));
-            this.ctx.strokeStyle = "white";
             this.ctx.stroke();
             this.ctx.setLineDash([]);
         }
 
         // Piłka
-        this.ctx.shadowBlur = 10;
-        this.ctx.shadowColor = 'rgba(0,0,0,0.4)';
         this.ctx.fillStyle = this.currentPlayer === 1 ? COLORS.ballP1 : COLORS.ballP2;
         this.ctx.beginPath();
         this.ctx.arc(this.ball.x, this.ball.y, this.radius, 0, Math.PI * 2);
         this.ctx.fill();
-        this.ctx.shadowBlur = 0;
+
+        // Nametag gracza podającego uderzenie
+        const text = `Gracz ${this.currentPlayer}`;
+        this.ctx.font = "bold 12px sans-serif";
+        const textWidth = this.ctx.measureText(text).width;
+        this.ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        this.ctx.fillRect(this.ball.x - textWidth / 2 - 6, this.ball.y - 28, textWidth + 12, 18);
+
+        this.ctx.fillStyle = "white";
+        this.ctx.textAlign = "center";
+        this.ctx.textBaseline = "middle";
+        this.ctx.fillText(text, this.ball.x, this.ball.y - 19);
     }
 
     private animate() {
