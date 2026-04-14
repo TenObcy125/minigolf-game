@@ -1,3 +1,24 @@
+import { io } from 'socket.io-client';
+
+const socket = io('http://localhost:3000');
+
+socket.on('connect', () => {
+    console.log('Socket connected:', socket.id);
+    socket.emit('client:ping', { from: 'minigolf-game' });
+});
+
+socket.on('server:welcome', (data) => {
+    console.log('Server welcome:', data);
+});
+
+socket.on('server:pong', (data) => {
+    console.log('Server pong:', data);
+});
+
+socket.on('disconnect', (reason) => {
+    console.log('Socket disconnected:', reason);
+});
+
 const COLORS = {
     water: '#89CFF0',
     waterDeep: '#76C1E8',
